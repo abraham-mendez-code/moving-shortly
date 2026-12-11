@@ -27,9 +27,23 @@ The page shows them side by side: the left panel is scenery, the green right pan
 
 Benchmark on the QNX 8.0 VMware virtual machine. Same referee, same inputs (fixed seed), same CPU load; the only difference is the priority of the referee's decision thread.
 
-Results pending: the benchmark is being run on the VM and the table will appear here.
+Measured on December 11, 2026: QNX 8.0 x86_64 in VMware Workstation Pro, 2 virtual CPUs, on an Intel Core Ultra 9 275HX laptop. 10 runs of 10 seconds per condition.
 
-Full numbers: [results/benchmark.md](results/benchmark.md) and [results/benchmark.json](results/benchmark.json).
+| Condition | Decisions | Average | 99th percentile | Worst | Deadlines met | Missed | No reply in time |
+|---|---|---|---|---|---|---|---|
+| Calm, real time | 1760 | 0.037 ms | 0.276 ms | 0.703 ms | 1760 | 0 | 0 |
+| Calm, normal priority | 1760 | 0.062 ms | 0.281 ms | 0.584 ms | 1760 | 0 | 0 |
+| **Stress, real time** | 5460 | 0.058 ms | 0.321 ms | **17.5 ms** | **5460 (100%)** | 0 | 0 |
+| **Stress, normal priority** | 986 | 3,408 ms | 5,661 ms | **5,740 ms** | **7** | 979 | 4474 |
+
+What it shows:
+
+* When the computer is calm, priority makes no difference: every decision takes well under a millisecond.
+* Under load, the real time referee kept every one of 5460 decisions inside the 20 ms budget. The same code at normal priority answered only 986 of 5460 detections before each run ended, and almost all of those were seconds late.
+* The real time worst case (17.5 ms) is close to the budget. We think that is the virtual machine, not the referee: see Honest limits.
+
+Full numbers: [results/benchmark.md](results/benchmark.md), and the console output of every run in [results/run-log-2026-12-11.txt](results/run-log-2026-12-11.txt).
+
 
 ## How it works on QNX
 
@@ -97,7 +111,7 @@ You need QNX SDP 8.0 with the QNX Toolkit for VS Code, a QNX 8.0 x86_64 target r
    ```
    node bench/run.js <target ip> --label "your machine"
    ```
-3. It runs 10 runs of 10 seconds for each of four conditions (calm or stress, real time or normal), alternating real time and normal, about 8 minutes in total. It writes `results/benchmark.md` and `results/benchmark.json`.
+3. It runs 10 runs of 10 seconds for each of four conditions (calm or stress, real time or normal), alternating real time and normal, about 8 minutes in total. It writes `results/benchmark.md` and `results/benchmark.json`. Expect similar shape, not identical numbers: a different host, hypervisor or number of virtual CPUs changes the details.
 
 Settings used for the committed results: seed 20261215, budget 20 ms, calm 0.5 false alarms per second, stress 40 false alarms per second plus the hog. The exact settings are also stored in `results/benchmark.json`.
 
@@ -108,6 +122,8 @@ Settings used for the committed results: seed 20261215, budget 20 ms, calm 0.5 f
 * The decision time is measured from the moment a detection reaches the referee on QNX to the moment the reply leaves it. Delays in Windows, Node, the network and the camera are not included, and QNX does not control them.
 * The arrival stamp is taken by a receiver thread that always runs at top priority. If that thread is delayed, the measurement would miss that delay.
 * Missing a 20 ms budget is not by itself a collision: at 25 mph a train covers about 22 cm in 20 ms. The point is that a real time referee keeps its promise under load, and a normal one cannot promise anything.
+* The virtual machine shows occasional stalls of a few tens of milliseconds even when calm and at real time priority: the worst 10 ms tick arrived 47 ms late in the calm real time runs, while it was 19 ms in the stress runs. That pattern points at the host pausing a virtual CPU, which QNX cannot prevent. It is also the likely reason the real time worst decision (17.5 ms) came close to the budget. Real hardware would be needed to show the true worst case.
+* In normal priority under stress, detections pile up in the referee's queue faster than it gets CPU time, so the times grow to seconds. The referee also prints a log line after each reply; that is the same code in both modes, but it adds to the backlog. "No reply in time" counts detections still waiting when a run ended.
 * Several numbers are assumptions (see the table above).
 * This would add to existing rail safety systems such as signals and train protection, not replace them.
 
