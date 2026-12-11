@@ -14,6 +14,8 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <pthread.h>
+#include <sched.h>
+#include <string.h>
 
 static volatile unsigned long work;
 
@@ -26,6 +28,18 @@ static void *spin(void *arg)
 
 int main(int argc, char **argv)
 {
+    /*
+     * A spawned program starts with the priority of whoever started it, and
+     * the referee runs at real time priority 60. So the very first thing we
+     * do is drop ourselves to the normal priority 10, round robin. Threads
+     * created afterwards inherit this.
+     */
+    struct sched_param sp;
+    memset(&sp, 0, sizeof sp);
+    sp.sched_priority = 10;
+    int err = pthread_setschedparam(pthread_self(), SCHED_RR, &sp);
+    if (err) { printf("hog: could not lower priority (%s), exiting\n", strerror(err)); return 1; }
+
     int per_cpu = argc > 1 ? atoi(argv[1]) : 8;
     long cpus = sysconf(_SC_NPROCESSORS_ONLN);
     if (cpus < 1) cpus = 1;
