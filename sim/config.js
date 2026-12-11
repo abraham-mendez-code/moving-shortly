@@ -71,10 +71,13 @@ const CONFIG = {
 
   // ---------- hazards (live demo) ----------
   hazards: {
-    // ASSUMPTION: hazards appear without warning 3 to 7 s before impact
-    // ("a few seconds out", as the project asks).
-    appearTtiMinS: 3,
-    appearTtiMaxS: 7,
+    // ASSUMPTION: hazards appear without warning 5 to 8 s before impact
+    // ("a few seconds out"). With the numbers above a train at 11.2 m/s needs
+    // about 55 m (4.9 s of travel) to stop, so this range sits right at the
+    // edge: a quick, on time decision usually stops the train, a slow camera
+    // sometimes cannot. Physics, not QNX, decides those edge cases.
+    appearTtiMinS: 5,
+    appearTtiMaxS: 8,
     everyMinS: 8,          // ASSUMPTION: time between hazards
     everyMaxS: 14,
     types: ['person', 'person', 'rat', 'rat', 'trash', 'fallen_object'],

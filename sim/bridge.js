@@ -7,6 +7,8 @@
 //
 // Usage: node bridge.js <referee ip> [referee port]
 // Every DEC reply is logged to timing.log with the round trip time.
+// The round trip includes Windows, Node and the network, which QNX does not
+// control. The QNX measured decision time is the 4th field of each DEC line.
 
 const http = require('http');
 const fs = require('fs');
@@ -25,9 +27,13 @@ if (!REFEREE_HOST) {
 
 // ---------- web page and WebSocket ----------
 
+// Serves only these two files from this folder.
+const FILES = { '/': ['index.html', 'text/html'], '/config.js': ['config.js', 'text/javascript'] };
 const server = http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'text/html' });
-  fs.createReadStream(path.join(__dirname, 'index.html')).pipe(res);
+  const file = FILES[req.url.split('?')[0]];
+  if (!file) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'Content-Type': file[1] });
+  fs.createReadStream(path.join(__dirname, file[0])).pipe(res);
 });
 const wss = new WebSocketServer({ server });
 
