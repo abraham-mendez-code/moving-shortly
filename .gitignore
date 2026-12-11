@@ -1,2 +1,5 @@
 node_modules/
 timing.log
+referee/listener
+referee/referee
+*.exe
