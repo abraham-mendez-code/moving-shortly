@@ -299,7 +299,10 @@ static void *ticker_main(void *arg)
      * the kernel to send a pulse to our channel every TICK_MS; this thread
      * waits for pulses, so one pulse = one tick.
      */
-    int chid = ChannelCreate(0);
+    /* _NTO_CHF_FIXED_PRIORITY: receiving a pulse must not change this
+     * thread's priority. Without it, QNX runs the receiver at the pulse's
+     * priority, which would undo the MODE setting. */
+    int chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY);
     int coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
     struct sigevent ev;
     SIGEV_PULSE_INIT(&ev, coid, SIGEV_PULSE_PRIO_INHERIT, PULSE_CODE_TICK, 0);
