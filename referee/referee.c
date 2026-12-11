@@ -12,6 +12,7 @@
  *     CFG <name> <value>        train physics and the decision budget
  *     MODE <RT|NORMAL>          real time or normal priority for the decider
  *     STRESS <ON|OFF>           start or stop the CPU hog program
+ *     RESET, TICKSTATS          benchmark: start a clean run, report tick stats
  * and answers with:
  *     DEC <seq> <IGNORE|ALERT|SLOW|STOP> <decision_time_us> <reason> <MET|MISS> <time_to_impact_ms>
  *     WD  <FALLBACK|OK> [silent_ms]
@@ -94,6 +95,8 @@ static pid_t    hog_pid = -1;
 static char     hog_path[512] = "./hog";
 static FILE    *csv;
 static unsigned long met_count, miss_count;
+static int      stats_reset;      /* set by RESET, read by the ticker */
+static uint64_t run_ticks, run_worst_late_us;   /* since the last RESET */
 
 /* Sending has its own lock so two threads never mix their lines. */
 static pthread_mutex_t send_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -332,9 +335,22 @@ static void *ticker_main(void *arg)
         if (pulse.code != PULSE_CODE_TICK) continue;
 
         uint64_t now = now_us();
+        pthread_mutex_lock(&lock);
+        if (stats_reset) {            /* RESET: start fresh, forget older windows */
+            stats_reset = 0;
+            last_tick = now;
+            stats_at = now;
+            worst_late_us = 0;
+            ticks = 0;
+            run_ticks = 0;
+            run_worst_late_us = 0;
+        }
         uint64_t gap = now - last_tick;
-        if (gap > TICK_MS * 1000ULL && gap - TICK_MS * 1000ULL > worst_late_us)
-            worst_late_us = gap - TICK_MS * 1000ULL;
+        uint64_t late = gap > TICK_MS * 1000ULL ? gap - TICK_MS * 1000ULL : 0;
+        if (late > worst_late_us) worst_late_us = late;
+        if (late > run_worst_late_us) run_worst_late_us = late;
+        run_ticks++;
+        pthread_mutex_unlock(&lock);
         last_tick = now;
         ticks++;
 
@@ -433,11 +449,25 @@ static void handle_line(char *line, uint64_t arrived)
         send_line(running ? "STRESS ON\n" : "STRESS OFF\n");
         return;
     }
-    if (strcmp(line, "RESET") == 0) {        /* benchmark: zero the counters */
+    if (strcmp(line, "RESET") == 0) {
+        /* Benchmark: start a clean run. Zero the counters, throw away any
+         * detections still queued from the previous run, restart tick stats. */
         pthread_mutex_lock(&lock);
         met_count = miss_count = 0;
+        q_dropped += q_count;
+        q_head = q_tail = q_count = 0;
+        stats_reset = 1;
         pthread_mutex_unlock(&lock);
         send_line("RESET\n");
+        return;
+    }
+    if (strcmp(line, "TICKSTATS") == 0) {   /* benchmark: tick stats since RESET */
+        char msg[96];
+        pthread_mutex_lock(&lock);
+        snprintf(msg, sizeof msg, "TICKSTATS %llu %llu\n",
+                 (unsigned long long)run_ticks, (unsigned long long)run_worst_late_us);
+        pthread_mutex_unlock(&lock);
+        send_line(msg);
         return;
     }
     printf("unknown line: %s\n", line);

@@ -43,7 +43,7 @@ sock.setNoDelay(true);
 let pending = '';
 const waiters = [];          // [{ match, resolve }]
 let onDec = () => {};
-let ticks = [];
+let tickStats = null;
 
 sock.on('data', (chunk) => {
   pending += chunk.toString();
@@ -52,7 +52,7 @@ sock.on('data', (chunk) => {
     const line = pending.slice(0, nl).trim();
     pending = pending.slice(nl + 1);
     if (line.startsWith('DEC ')) onDec(line);
-    if (line.startsWith('TICK ')) ticks.push(Number(line.split(' ')[2]));
+    if (line.startsWith('TICKSTATS ')) tickStats = Number(line.split(' ')[2]);
     for (let i = waiters.length - 1; i >= 0; i--) {
       if (waiters[i].match === line) { waiters[i].resolve(); waiters.splice(i, 1); }
     }
@@ -68,8 +68,7 @@ async function oneRun(mode, stressed, runIndex) {
   await sendAndWait(`MODE ${mode}`);
   await sendAndWait(stressed ? 'STRESS ON' : 'STRESS OFF');
   await sleep(stressed ? CONFIG.bench.settleMs : 300);
-  await sendAndWait('RESET');
-  ticks = [];
+  await sendAndWait('RESET');   // also drops anything still queued from the previous run
 
   const events = buildScenario({ seed: CONFIG.bench.seed, seconds, stressed });
   const base = (runIndex + 1) * 100000;     // unique sequence numbers per run
@@ -92,8 +91,13 @@ async function oneRun(mode, stressed, runIndex) {
   }
   await sleep(1500);                         // let the last replies arrive
   onDec = () => {};
+  // Worst tick lateness of this run only, measured on QNX since RESET.
+  tickStats = null;
+  send('TICKSTATS');
+  while (tickStats === null) await sleep(20);
+  const worstTickLateUs = tickStats;
   if (stressed) await sendAndWait('STRESS OFF');
-  return { sent: events.length, times, met, miss, worstTickLateUs: Math.max(0, ...ticks) };
+  return { sent: events.length, times, met, miss, worstTickLateUs };
 }
 
 // ---------- statistics ----------
@@ -108,7 +112,7 @@ function stats(all) {
     runs: all.length,
     detectionsSent: sent,
     repliesReceived: n,
-    noReply: sent - n,
+    noReply: sent - n,   // still queued when the run ended
     minUs: n ? times[0] : null,
     avgUs: n ? Math.round(times.reduce((s, x) => s + x, 0) / n) : null,
     p50Us: pct(50),
