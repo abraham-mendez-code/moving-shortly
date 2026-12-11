@@ -2,188 +2,329 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MovingShortly simulator</title>
+<title>MovingShortly</title>
 <style>
-  body { font-family: sans-serif; margin: 20px; max-width: 960px; }
-  canvas { border: 1px solid #999; display: block; margin: 10px 0; }
-  button { margin: 2px; padding: 6px 10px; }
-  #status span { display: inline-block; margin-right: 18px; }
-  #decision { font-size: 28px; font-weight: bold; margin: 8px 0; }
-  #log { font-family: monospace; font-size: 12px; height: 220px; overflow-y: auto;
-         border: 1px solid #ccc; padding: 4px; white-space: pre; }
+  body { font-family: sans-serif; margin: 16px; max-width: 1100px; }
   .note { color: #666; font-size: 13px; }
+  .cols { display: flex; gap: 16px; align-items: flex-start; }
+  .panel { border: 2px solid #999; padding: 10px; flex: 1; }
+  .panel h2 { margin: 0 0 6px 0; font-size: 18px; }
+  .qnx { border-color: #1a7f37; background: #f3fbf5; }
+  canvas { border: 1px solid #999; display: block; margin: 6px 0; }
+  table { border-collapse: collapse; }
+  td { padding: 2px 8px 2px 0; }
+  .big { font-size: 26px; font-weight: bold; }
+  .met { color: #1a7f37; } .miss { color: #c00; }
+  button { margin: 2px; padding: 6px 10px; }
+  button.on { background: #c00; color: white; }
+  #log { font-family: monospace; font-size: 12px; height: 160px; overflow-y: auto;
+         border: 1px solid #ccc; padding: 4px; white-space: pre; }
+  #banner { font-size: 20px; font-weight: bold; height: 28px; }
 </style>
 </head>
 <body>
 <h1>MovingShortly</h1>
-<p class="note">Simulation and hackathon prototype. Not a certified rail safety system.</p>
+<p class="note">Simulation and hackathon prototype, not a certified rail safety system.
+The left side is scenery simulated in this browser. The right side is the only measurement:
+decision times taken on QNX by referee.c with ClockCycles().</p>
 
-<div id="status">
-  <span>Referee: <b id="refStatus">?</b></span>
-  <span>AI: <b id="aiStatus">running</b></span>
-  <span>Watchdog: <b id="wdStatus">OK</b></span>
-  <span>Train speed: <b id="speed">0</b> m/s</span>
-  <span>Distance to object: <b id="dist">none</b></span>
-</div>
-<div id="decision">Decision: none</div>
+<div class="cols">
+  <div class="panel">
+    <h2>Scenery (simulated, feeds the referee)</h2>
+    <canvas id="track" width="620" height="170"></canvas>
+    <div id="banner"></div>
+    <table>
+      <tr><td>Train speed</td><td><b id="speed">0</b> m/s</td>
+          <td>Stopping distance</td><td><b id="dstop">0</b> m</td></tr>
+      <tr><td>Hazard</td><td><b id="hazard">none</b></td>
+          <td>Time to impact</td><td><b id="tti">none</b></td></tr>
+      <tr><td>Stopped in time</td><td><b id="saved">0</b></td>
+          <td>Collisions</td><td><b id="hits" class="miss">0</b></td></tr>
+      <tr><td>AI</td><td><b id="aiStatus">running</b></td>
+          <td>False alarms sent</td><td><b id="falseCount">0</b></td></tr>
+    </table>
+    <div>
+      <button id="autoBtn" onclick="toggleAuto()">Start hazards</button>
+      <button onclick="spawn('person')">Person steps off platform</button>
+      <button onclick="spawn('rat')">Rat runs across</button>
+      <button onclick="spawn('fallen_object')">Object falls in</button>
+    </div>
+  </div>
 
-<canvas id="track" width="900" height="140"></canvas>
-
-<div>
-  Put on track:
-  <button onclick="place('rat')">Rat</button>
-  <button onclick="place('person')">Person</button>
-  <button onclick="place('trash')">Trash</button>
-  <button onclick="place(null)">Clear track</button>
-  &nbsp; AI:
-  <button id="crashBtn" onclick="toggleAi()">Crash the AI</button>
-  &nbsp;
-  <button onclick="resetTrain()">New train</button>
+  <div class="panel qnx">
+    <h2>Measured on QNX (referee.c)</h2>
+    <div>Referee link: <b id="refStatus">?</b></div>
+    <div class="big" id="decision">Decision: none</div>
+    <table>
+      <tr><td>Last decision time</td><td><b id="decMs">none</b></td><td>budget <span id="budget"></span> ms</td></tr>
+      <tr><td>Worst decision time</td><td><b id="worstMs">none</b></td><td></td></tr>
+      <tr><td>Deadlines met</td><td><b id="met" class="met">0</b></td>
+          <td>missed <b id="missed" class="miss">0</b></td></tr>
+      <tr><td>Priority</td><td><b id="mode">?</b></td><td></td></tr>
+      <tr><td>Stress</td><td><b id="stress">OFF</b></td><td></td></tr>
+      <tr><td>Watchdog</td><td><b id="wd">OK</b></td><td></td></tr>
+      <tr><td>Worst 10 ms tick lateness (5 s)</td><td><b id="tick">none</b></td><td></td></tr>
+    </table>
+    <p class="note">Round trip through Windows and the network (not controlled by QNX):
+      <span id="rtt">none</span></p>
+    <div>
+      <button id="stressBtn" onclick="toggleStress()">Stress ON</button>
+      <button id="modeBtn" onclick="toggleMode()">Switch to normal priority</button>
+      <button id="crashBtn" onclick="toggleAi()">Crash the AI</button>
+      <button onclick="resetCounters()">Reset counters</button>
+    </div>
+  </div>
 </div>
 
 <h3>Messages</h3>
 <div id="log"></div>
 
+<script src="config.js"></script>
 <script>
-// ---------- world settings ----------
-const TRACK_M = 2000;          // track length shown, in meters
-const OBJECT_AT_M = 1500;      // where things appear on the track
-const FULL_SPEED = 60;         // meters per second (sped up for the demo)
-const SLOW_SPEED = 30;
-const BRAKE = 12;              // meters per second per second
-const ACCEL = 5;
-const DECISION_HOLD_MS = 1500; // a decision lasts this long unless repeated
+// =====================================================================
+// SCENERY: everything until "LINK TO QNX" only simulates inputs.
+// =====================================================================
+const T = CONFIG.train, AI = CONFIG.ai, H = CONFIG.hazards;
+const rand = makeRandom(CONFIG.seed);
+const between = (lo, hi) => lo + rand() * (hi - lo);
 
-// ---------- state ----------
-let trainPos = 0, speed = FULL_SPEED;
-let object = null;             // 'rat', 'person', 'trash' or null
-let aiAlive = true;
-let fallback = false;
-let decision = null, decisionAt = 0;
-const SEVERITY = { IGNORE: 0, ALERT: 1, SLOW: 2, STOP: 3 };
-let detSeq = 0, hbSeq = 0;
+const train = { x: 0, v: T.approachSpeedMps, command: 'RUN', brakeAt: 0 };
+let hazard = null;            // { type, x, delayMs, leaveAt, gone }
+let pendingReports = [];      // detections waiting out the camera delay
+let aiAlive = true, stressOn = false, autoOn = false;
+let nextHazardAt = 0, nextFrameAt = 0, nextFalseAt = 0;
+let detSeq = 0, hbSeq = 0, falseCount = 0, saved = 0, hits = 0;
+let banner = '', bannerUntil = 0;
 
-// ---------- connection to bridge ----------
-const ws = new WebSocket(`ws://${location.host}`);
-ws.onmessage = (ev) => fromReferee(ev.data);
-ws.onclose = () => setText('refStatus', 'bridge closed');
+const now = () => performance.now();
 
-function send(line) {
-  if (ws.readyState === 1) ws.send(line);
+function spawn(type) {
+  // The hazard appears without warning a few seconds ahead of the train.
+  const tti = between(H.appearTtiMinS, H.appearTtiMaxS);
+  hazard = { type, x: train.x + T.approachSpeedMps * tti,
+             delayMs: between(AI.delayMinMs, AI.delayMaxMs) + (stressOn ? CONFIG.stress.extraAiLagMs : 0),
+             leaveAt: type === 'rat' ? now() + 1500 : Infinity, gone: false };
+  log(`-- ${type} appears ${Math.round(hazard.x - train.x)} m ahead (time to impact ${tti.toFixed(1)} s, AI delay ${Math.round(hazard.delayMs)} ms)`);
 }
 
-function fromReferee(line) {
-  log('<- ' + line);
-  const p = line.split(' ');
-  if (p[0] === 'BRIDGE') {
-    setText('refStatus', p[1] === 'referee_connected' ? 'connected' : 'not connected');
-  } else if (p[0] === 'WD') {
-    fallback = p[1] === 'FALLBACK';
-    setText('wdStatus', p[1]);
-  } else if (p[0] === 'DEC') {
-    // DEC <seq> <decision> <decision_time_us> <reason> [round_trip_ms]
-    // Keep the most severe decision until it expires, so one noisy
-    // detection cannot undo a STOP.
-    const expired = !decision || (!fallback && performance.now() - decisionAt > DECISION_HOLD_MS);
-    if (!expired && SEVERITY[p[2]] < SEVERITY[decision]) return;
-    decision = p[2];
-    decisionAt = performance.now();
-    document.getElementById('decision').textContent =
-      `Decision: ${p[2]} (${p[4]}, referee ${p[3]} us, round trip ${p[5] || '?'} ms)`;
-  }
+function toggleAuto() {
+  autoOn = !autoOn;
+  document.getElementById('autoBtn').textContent = autoOn ? 'Pause hazards' : 'Start hazards';
+  nextHazardAt = now() + 2000;
 }
 
-// ---------- fake AI ----------
-// Heartbeat every 100 ms, detections every 250 ms while something is on the
-// track and within camera range. Adds noise and the odd false alarm.
-setInterval(() => { if (aiAlive) send(`HB ${++hbSeq}`); }, 100);
+// Fake AI camera: one look per frame, reported after the camera delay.
+function cameraFrame(t) {
+  if (!aiAlive || !hazard || hazard.gone) return;
+  const dist = hazard.x - train.x;
+  if (dist <= 0 || dist > 150) return;
+  let type = hazard.type === 'fallen_object' ? 'unknown' : hazard.type;
+  if (rand() < AI.misclassifyRate) type = 'unknown';
+  const conf = Math.min(1, Math.max(0, AI.confidenceTrue + (rand() - 0.5) * 2 * AI.confidenceNoise));
+  pendingReports.push({ sendAt: t + hazard.delayMs, type, conf, dist, v: train.v, age: hazard.delayMs });
+}
 
-setInterval(() => {
+function falseAlarm(t) {
   if (!aiAlive) return;
-  const dist = OBJECT_AT_M - trainPos;
-  if (object && dist > 0 && dist < 1200) {
-    let type = object;
-    if (Math.random() < 0.1) type = 'unknown';             // misclassified
-    let conf = 0.85 + (Math.random() - 0.5) * 0.2;          // noisy confidence
-    conf = Math.min(1, Math.max(0, conf));
-    send(`DET ${++detSeq} ${type} ${conf.toFixed(2)} ${Math.round(dist)}`);
-  } else if (Math.random() < 0.02) {
-    const conf = 0.3 + Math.random() * 0.2;                 // false alarm
-    send(`DET ${++detSeq} unknown ${conf.toFixed(2)} ${Math.round(dist > 0 ? dist : 900)}`);
+  const types = AI.falseAlarmTypes;
+  const delay = between(AI.delayMinMs, AI.delayMaxMs);
+  pendingReports.push({ sendAt: t + delay, type: types[Math.floor(rand() * types.length)],
+                        conf: between(0.3, 0.7), dist: between(20, 200), v: train.v, age: delay });
+  falseCount++;
+}
+
+function sendDueReports(t) {
+  const due = pendingReports.filter((r) => r.sendAt <= t);
+  pendingReports = pendingReports.filter((r) => r.sendAt > t);
+  if (!aiAlive) return;          // a crashed AI sends nothing
+  for (const r of due) {
+    send(`DET ${++detSeq} ${r.type} ${r.conf.toFixed(2)} ${r.dist.toFixed(1)} ${r.v.toFixed(2)} ${Math.round(r.age)}`);
   }
-}, 250);
+}
+
+setInterval(() => { if (aiAlive) send(`HB ${++hbSeq}`); }, CONFIG.referee.heartbeatMs);
 
 function toggleAi() {
   aiAlive = !aiAlive;
   setText('aiStatus', aiAlive ? 'running' : 'CRASHED');
   document.getElementById('crashBtn').textContent = aiAlive ? 'Crash the AI' : 'Restart the AI';
-  log(aiAlive ? '-- AI restarted' : '-- AI crashed (no more heartbeats)');
+  log(aiAlive ? '-- AI restarted' : '-- AI crashed (no heartbeats, no detections)');
 }
 
-function place(type) {
-  object = type;
-  log(type ? `-- ${type} placed on track` : '-- track cleared');
-}
-
-function resetTrain() {
-  trainPos = 0;
-  speed = FULL_SPEED;
-}
-
-// ---------- train physics, 20 times a second ----------
+// Train physics, 50 times a second.
+let last = now();
 setInterval(() => {
-  const dt = 0.05;
-  // While the watchdog says FALLBACK, hold the last decision: no fresh
-  // detections are coming, so nothing may release it.
-  if (decision && !fallback && performance.now() - decisionAt > DECISION_HOLD_MS) decision = null;
+  const t = now(), dt = (t - last) / 1000;
+  last = t;
 
-  let target = FULL_SPEED;
-  if (decision === 'SLOW' || fallback) target = SLOW_SPEED;
-  if (decision === 'STOP') target = 0;
+  if (autoOn && t >= nextHazardAt && (!hazard || hazard.gone)) {
+    spawn(H.types[Math.floor(rand() * H.types.length)]);
+    nextHazardAt = t + between(H.everyMinS, H.everyMaxS) * 1000;
+  }
+  while (t >= nextFrameAt) {
+    cameraFrame(nextFrameAt);
+    nextFrameAt = Math.max(nextFrameAt, t - 100) + 1000 / AI.framesPerSecond;
+  }
+  const faRate = stressOn ? CONFIG.stress.falseAlarmsPerS : AI.falseAlarmsPerS;
+  while (t >= nextFalseAt) {
+    if (autoOn || stressOn) falseAlarm(nextFalseAt);
+    nextFalseAt = Math.max(nextFalseAt, t - 100) - Math.log(1 - rand()) * 1000 / faRate;
+  }
+  sendDueReports(t);
 
-  if (speed > target) speed = Math.max(target, speed - BRAKE * dt);
-  else speed = Math.min(target, speed + ACCEL * dt);
+  updateCommand(t);
+  // Braking only starts brakeDelayS after the command, as on a real train.
+  const braking = t - train.brakeAt >= T.brakeDelayS * 1000;
+  if (train.command === 'STOP' && braking) train.v = Math.max(0, train.v - T.emergencyBrakeMps2 * dt);
+  else if (train.command === 'SLOW' && braking && train.v > T.slowSpeedMps) train.v = Math.max(T.slowSpeedMps, train.v - T.serviceBrakeMps2 * dt);
+  else if (train.command === 'RUN' && train.v < T.approachSpeedMps) train.v = Math.min(T.approachSpeedMps, train.v + T.accelMps2 * dt);
+  train.x += train.v * dt;
 
-  trainPos += speed * dt;
-  if (trainPos > TRACK_M) trainPos = 0;   // next train
-
-  if (!decision) setText('decision', 'Decision: none');
-  setText('speed', speed.toFixed(1));
-  const dist = OBJECT_AT_M - trainPos;
-  setText('dist', object ? (dist > 0 ? Math.round(dist) + ' m' : 'passed') : 'none');
-  draw();
-}, 50);
-
-// ---------- drawing ----------
-const ctx = document.getElementById('track').getContext('2d');
-function x(m) { return 20 + m / TRACK_M * 860; }
-
-function draw() {
-  ctx.clearRect(0, 0, 900, 140);
-  ctx.fillStyle = '#444';
-  ctx.fillRect(x(0), 90, 860, 4);                 // the rail
-
-  if (object) {
-    ctx.fillStyle = object === 'person' ? '#c00' : object === 'rat' ? '#850' : '#777';
-    const size = object === 'person' ? 30 : 10;
-    ctx.fillRect(x(OBJECT_AT_M) - 5, 90 - size, 10, size);
-    ctx.fillText(object, x(OBJECT_AT_M) - 10, 50);
+  // What happened to the hazard?
+  if (hazard && !hazard.gone) {
+    const harmful = hazard.type === 'person' || hazard.type === 'fallen_object';
+    if (t >= hazard.leaveAt) {
+      hazard.gone = true;
+      if (harmful) { saved++; flash(`Stopped in time, ${Math.round(hazard.x - train.x)} m to spare`, '#1a7f37'); }
+    } else if (train.x >= hazard.x) {
+      hazard.gone = true;
+      if (harmful) { hits++; flash('COLLISION: the train could not stop in time', '#c00'); }
+    } else if (harmful && train.v === 0 && hazard.leaveAt === Infinity) {
+      hazard.leaveAt = t + H.personLeavesAfterS * 1000;   // cleared once the train has stopped
+    }
   }
 
-  ctx.fillStyle = fallback ? '#e80' : '#06c';     // the train
-  ctx.fillRect(x(trainPos) - 60, 70, 60, 20);
-  ctx.fillStyle = '#000';
-  ctx.fillText(decision || 'running', x(trainPos) - 60, 110);
+  setText('speed', train.v.toFixed(1));
+  setText('dstop', stoppingDistance(train.v).toFixed(0));
+  setText('hazard', hazard && !hazard.gone ? hazard.type : 'none');
+  setText('tti', hazard && !hazard.gone && train.v > 0.1 ? ((hazard.x - train.x) / train.v).toFixed(1) + ' s' : 'none');
+  setText('saved', saved); setText('hits', hits); setText('falseCount', falseCount);
+  if (t > bannerUntil) banner = '';
+  draw();
+}, 20);
+
+function flash(text, color) {
+  banner = text; bannerUntil = now() + 3000;
+  document.getElementById('banner').style.color = color;
+  log('-- ' + text);
 }
 
-// ---------- helpers ----------
-function setText(id, text) { document.getElementById(id).textContent = text; }
+// Drawing: the view follows the train.
+const ctx = document.getElementById('track').getContext('2d');
+function draw() {
+  const W = 620, left = train.x - 20, span = 140;
+  const px = (m) => ((m - left) / span) * W;
+  ctx.clearRect(0, 0, W, 170);
+  ctx.fillStyle = '#444'; ctx.fillRect(0, 110, W, 4);
+  // stopping zone: where the train would end up if it braked now
+  const zone = stoppingDistance(train.v);
+  ctx.fillStyle = 'rgba(255, 190, 0, 0.35)';
+  ctx.fillRect(px(train.x), 80, px(train.x + zone) - px(train.x), 30);
+  ctx.fillStyle = '#000'; ctx.font = '12px sans-serif';
+  ctx.fillText('stopping zone', px(train.x) + 4, 76);
+  // train, front at train.x
+  ctx.fillStyle = fallbackOn ? '#e80' : '#06c';
+  ctx.fillRect(px(train.x) - 80, 88, 80, 22);
+  ctx.fillStyle = '#000';
+  ctx.fillText(train.command, px(train.x) - 78, 135);
+  if (hazard && !hazard.gone) {
+    const h = hazard.type === 'person' ? 34 : 12;
+    ctx.fillStyle = hazard.type === 'person' ? '#c00' : hazard.type === 'rat' ? '#850' : '#555';
+    ctx.fillRect(px(hazard.x) - 4, 110 - h, 8, h);
+    ctx.fillStyle = '#000';
+    ctx.fillText(hazard.type, px(hazard.x) - 14, 110 - h - 6);
+  }
+  document.getElementById('banner').textContent = banner;
+}
 
+// =====================================================================
+// LINK TO QNX: send inputs, show what the referee measured.
+// =====================================================================
+const SEVERITY = { IGNORE: 0, ALERT: 1, SLOW: 2, STOP: 3 };
+const HOLD_MS = 2000;
+let decision = null, decisionAt = 0, fallbackOn = false;
+let met = 0, missed = 0, worstUs = 0, modeRt = true;
+setText('budget', CONFIG.referee.budgetMs);
+
+const ws = new WebSocket(`ws://${location.host}`);
+ws.onmessage = (ev) => fromReferee(ev.data);
+ws.onclose = () => setText('refStatus', 'bridge closed');
+function send(line) { if (ws.readyState === 1) ws.send(line); }
+
+function fromReferee(line) {
+  const p = line.split(' ');
+  if (p[0] !== 'DEC' || p[2] !== 'IGNORE') log('<- ' + line);
+  if (p[0] === 'BRIDGE') {
+    const up = p[1] === 'referee_connected';
+    setText('refStatus', up ? 'connected' : 'not connected');
+    if (up) { configLines().forEach(send); send('MODE RT'); send('STRESS OFF'); }
+  } else if (p[0] === 'WD') {
+    fallbackOn = p[1] === 'FALLBACK';
+    setText('wd', p[1] + (p[2] ? ` (after ${p[2]} ms of silence)` : ''));
+  } else if (p[0] === 'MODE') {
+    modeRt = p[1] === 'RT';
+    setText('mode', modeRt ? 'real time (SCHED_FIFO 50)' : 'normal (priority 10, like every other program)');
+    document.getElementById('modeBtn').textContent = modeRt ? 'Switch to normal priority' : 'Switch to real time';
+  } else if (p[0] === 'STRESS') {
+    setText('stress', p[1] === 'ON' ? 'ON (CPU hog on QNX, false alarm flood, AI lag)' : 'OFF');
+  } else if (p[0] === 'TICK') {
+    setText('tick', (Number(p[2]) / 1000).toFixed(2) + ' ms');
+  } else if (p[0] === 'DEC') {
+    // DEC <seq> <decision> <decision_time_us> <reason> <MET|MISS> <tti_ms> [round_trip_ms]
+    const us = Number(p[3]);
+    if (p[1] !== '0') {
+      if (p[5] === 'MET') met++; else missed++;
+      worstUs = Math.max(worstUs, us);
+      setText('decMs', (us / 1000).toFixed(3) + ' ms ' + p[5]);
+      document.getElementById('decMs').className = p[5] === 'MET' ? 'met' : 'miss';
+      setText('worstMs', (worstUs / 1000).toFixed(3) + ' ms');
+      setText('met', met); setText('missed', missed);
+      if (p[7]) setText('rtt', p[7] + ' ms');
+    }
+    applyDecision(p[2], `${p[2]} (${p[4]})`);
+  }
+}
+
+// Keep the most severe recent decision, so one noisy detection cannot undo a STOP.
+function applyDecision(d, text) {
+  const expired = !decision || (!fallbackOn && now() - decisionAt > HOLD_MS);
+  if (!expired && SEVERITY[d] < SEVERITY[decision]) return;
+  decision = d; decisionAt = now();
+  setText('decision', 'Decision: ' + text);
+}
+
+function updateCommand(t) {
+  const holdingForHazard = train.v === 0 && hazard && !hazard.gone;
+  if (decision && !fallbackOn && t - decisionAt > HOLD_MS && !holdingForHazard) decision = null;
+  let cmd = 'RUN';
+  if (decision === 'SLOW' || fallbackOn) cmd = 'SLOW';
+  if (decision === 'STOP') cmd = 'STOP';
+  if (cmd !== train.command) {
+    if (train.command === 'RUN' && cmd !== 'RUN') train.brakeAt = t;  // brakes start applying now
+    train.command = cmd;
+  }
+  if (!decision) setText('decision', 'Decision: none');
+}
+
+function toggleStress() {
+  stressOn = !stressOn;
+  send(stressOn ? 'STRESS ON' : 'STRESS OFF');
+  const b = document.getElementById('stressBtn');
+  b.textContent = stressOn ? 'Stress OFF' : 'Stress ON';
+  b.className = stressOn ? 'on' : '';
+}
+function toggleMode() { send(modeRt ? 'MODE NORMAL' : 'MODE RT'); }
+function resetCounters() {
+  met = missed = worstUs = saved = hits = falseCount = 0;
+  setText('met', 0); setText('missed', 0); setText('worstMs', 'none');
+}
+
+function setText(id, text) { document.getElementById(id).textContent = text; }
 function log(line) {
   const el = document.getElementById('log');
   el.textContent += line + '\n';
   const lines = el.textContent.split('\n');
-  if (lines.length > 200) el.textContent = lines.slice(-200).join('\n');
+  if (lines.length > 300) el.textContent = lines.slice(-300).join('\n');
   el.scrollTop = el.scrollHeight;
 }
 </script>
