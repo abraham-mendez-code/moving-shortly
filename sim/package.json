@@ -1,0 +1,11 @@
+{
+  "name": "movingshortly-sim",
+  "private": true,
+  "description": "Browser platform view, fake AI, and bridge to the QNX referee",
+  "scripts": {
+    "bridge": "node bridge.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
