@@ -6,14 +6,14 @@ QNX 8.0 safety referee for NYC subway track intrusion alerts. Entry for the QNX 
 
 ## The idea (do not drift from it)
 
-AI cameras can spot track intrusions; the unsolved part is the *response*. MovingShortly adds a decision layer on QNX between "the AI saw something" and "what happens to the trains":
+AI cameras can spot track intrusions; the unsolved part is the *response*, and it is a race against the clock. MovingShortly adds a decision layer on QNX between "the AI saw something" and "what happens to the trains":
 
-1. **Inputs (simulated):** AI detections with a type and confidence, distance to the next train, AI heartbeat.
-2. **Referee (QNX, C):** checks inputs on a fixed timer loop, picks a graded response: `IGNORE`, `ALERT`, `SLOW`, `STOP`.
+1. **Inputs (simulated scenery):** hazards appear without warning a few seconds before impact; a fake AI reports them late (camera delay), with noisy confidence and false alarms (mostly rats and trash). Train speed and braking come from sourced numbers in `sim/config.js`.
+2. **Referee (QNX, C) = the measurement:** for each detection it computes stopping distance and time to impact and picks `IGNORE`, `ALERT`, `SLOW`, `STOP` within a 20 ms budget. Decision time is measured on QNX with `ClockCycles()` from arrival to reply and logged with MET or MISS.
 3. **Watchdog:** if the AI heartbeat stops, switch to a cautious fallback within a known time and report it.
-4. **Demo moment:** a rat is ignored and service keeps running; a person near an approaching train triggers STOP on time, even after the AI process is crashed mid demo.
+4. **Fair comparison:** stress mode (CPU hog at default priority 10, false alarm flood) with the referee at real time priority (`SCHED_FIFO`) versus normal priority. Same code, same seed, same load. `bench/run.js` records results in `results/`.
 
-QNX does not make the AI more accurate; it makes the response predictable and safe. Say so honestly.
+Keep measurement and scenery clearly separate in code, UI and README. QNX does not make the AI more accurate; it makes the response time predictable. Say so honestly, and keep the Honest limits section in the README.
 
 ## Architecture
 
@@ -22,19 +22,27 @@ QNX does not make the AI more accurate; it makes the response predictable and sa
 | Referee + watchdog | QNX 8.0, VMware x86_64 target | C, built with `qcc` | `referee/` |
 | Platform view + fake AI | Windows, browser | Plain JavaScript, no framework | `sim/` |
 | Bridge (browser to QNX) | Windows, Node | JavaScript | `sim/bridge.js` |
+| Benchmark (fixed seed, RT vs normal) | Windows, Node | JavaScript | `bench/`, results in `results/` |
+| CPU hog for stress | QNX | C | `referee/hog.c` |
 
 Browsers cannot open raw sockets, so the Node bridge relays: browser (WebSocket) to bridge to referee (TCP or UDP) and back.
 
-### Message format (one text line per message)
+### Message format (one text line per message, TCP port 5555)
 
 ```
-SIM -> REFEREE:  DET <seq> <type> <confidence 0-1> <train_distance_m>
+SIM -> REFEREE:  DET <seq> <type> <confidence 0-1> <distance_m> <speed_mps> <age_ms>
                  HB  <seq>
-REFEREE -> SIM:  DEC <seq> <IGNORE|ALERT|SLOW|STOP> <decision_time_us> <reason>
-                 WD  <FALLBACK|OK>
+                 CFG <name> <value>          (brake_mps2, brake_delay_s, stop_margin_s, budget_ms)
+                 MODE <RT|NORMAL>
+                 STRESS <ON|OFF>
+                 RESET                       (benchmark: zero counters)
+REFEREE -> SIM:  DEC <seq> <IGNORE|ALERT|SLOW|STOP> <decision_time_us> <reason> <MET|MISS> <time_to_impact_ms>
+                 WD  <FALLBACK|OK> [silent_ms]
+                 TICK <ticks> <worst_tick_lateness_us>
+                 MODE ..., STRESS ..., RESET  (confirmations)
 ```
 
-Types: `person`, `rat`, `trash`, `unknown`.
+Types: `person`, `rat`, `trash`, `unknown`. The referee serves one client at a time (bridge or benchmark).
 
 ## Environment (already working)
 
@@ -56,14 +64,14 @@ Abraham. Self taught, comfortable with JavaScript, **new to C and new to QNX**. 
 
 ## Schedule (GitHub issues mirror this)
 
-1. **Thu night:** network test. QNX listener prints a line sent from Windows. Lock the message format.
-2. **Fri evening:** referee main loop on a QNX timer, decision rules, watchdog, replies to the sim.
-3. **Sat:** browser platform view (train, rats, people) and fake AI with noise and false alarms; bridge.
-4. **Sun:** wire it all together, "Crash the AI" button, timing log as QNX evidence.
-5. **Mon:** README (build/run, QNX evidence, honest limits), Devpost draft, record video under 3 minutes.
+1. **Thu night:** network test. Done.
+2. **Fri evening:** referee loop, rules, watchdog, replies. Done Thu, then reworked: deadline budget, physics, real time vs normal mode, hog.
+3. **Sat:** browser view, fake AI, bridge. Done; reworked for sudden hazards, camera delay, stopping zone, QNX measurement panel.
+4. **Sun:** benchmark on the VM (`bench/run.js`), commit `results/`, tune; rehearse the live demo (Crash the AI, Stress, priority toggle).
+5. **Mon:** README polish (results, QNX evidence, honest limits), Devpost draft, record video under 3 minutes.
 6. **Tue morning:** final check, submit.
 
-If behind schedule, cut scope (fewer object types, simpler visuals) before cutting the watchdog or the timing log.
+If behind schedule, cut scope (fewer object types, simpler visuals) before cutting the watchdog, the benchmark or the timing log.
 
 ## Hackathon requirements (must all be true at submit)
 
