@@ -23,6 +23,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>    /* TCP_NODELAY */
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <sys/neutrino.h>   /* QNX: channels, pulses, ClockCycles() */
@@ -270,6 +271,10 @@ int main(void)
             client = accept(server, NULL, NULL);
             if (client >= 0) {
                 set_nonblocking(client);
+                /* Send each short reply right away instead of letting TCP
+                 * wait to bundle it with the next one (Nagle's algorithm). */
+                int one = 1;
+                setsockopt(client, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
                 printf("bridge connected\n");
             }
         }
