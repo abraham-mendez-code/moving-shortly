@@ -425,10 +425,11 @@ static void handle_line(char *line, uint64_t arrived)
     }
     if (strcmp(line, "STRESS ON") == 0 || strcmp(line, "STRESS OFF") == 0) {
         int on = strcmp(line, "STRESS ON") == 0;
-        pthread_mutex_lock(&lock);
+        /* Not under the lock: starting or stopping a process can take a
+         * while, and the watchdog must never wait for it. Only this thread
+         * changes hog_pid. */
         if (on) hog_start(); else hog_stop();
         int running = hog_pid > 0;
-        pthread_mutex_unlock(&lock);
         send_line(running ? "STRESS ON\n" : "STRESS OFF\n");
         return;
     }
@@ -533,11 +534,11 @@ int main(int argc, char **argv)
         client = -1;
         pthread_mutex_unlock(&send_lock);
         close(fd);
+        hog_stop();
         pthread_mutex_lock(&lock);
         hb_seen = 0;
         fallback = 0;
         last_was_stop = 0;
-        hog_stop();
         if (!mode_rt) apply_mode(1);
         pthread_mutex_unlock(&lock);
         fflush(stdout);
