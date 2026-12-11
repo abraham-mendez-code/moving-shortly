@@ -148,7 +148,7 @@ function stats(all) {
         results[c.name].push(res);
         const s = stats([res]);
         console.log(`${c.name.padEnd(24)} run ${r + 1}/${runs}: ${s.repliesReceived} replies, ` +
-          `avg ${s.avgUs} us, worst ${s.worstUs} us, missed ${s.missed}`);
+          `avg ${s.avgUs} us, worst ${s.worstUs} us, missed ${s.missed}, worst tick lateness ${s.worstTickLatenessUs} us`);
       }
     }
   }
