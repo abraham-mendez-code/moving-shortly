@@ -176,8 +176,19 @@ static void hog_start(void)
 {
     if (hog_pid > 0) return;
     char *argv[] = { hog_path, HOG_THREADS_PER_CPU, NULL };
-    /* posix_spawn starts another program as a new process. */
-    int err = posix_spawn(&hog_pid, hog_path, NULL, NULL, argv, NULL);
+    /* posix_spawn starts another program as a new process. By default it
+     * would inherit our real time priority, so we ask for normal priority
+     * 10, round robin (hog.c also lowers itself, as a second guard). */
+    posix_spawnattr_t attr;
+    posix_spawnattr_init(&attr);
+    struct sched_param sp;
+    memset(&sp, 0, sizeof sp);
+    sp.sched_priority = PRIO_NORMAL;
+    posix_spawnattr_setschedpolicy(&attr, SCHED_RR);
+    posix_spawnattr_setschedparam(&attr, &sp);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSCHEDULER);
+    int err = posix_spawn(&hog_pid, hog_path, NULL, &attr, argv, NULL);
+    posix_spawnattr_destroy(&attr);
     if (err != 0) {
         printf("could not start %s: %s\n", hog_path, strerror(err));
         hog_pid = -1;
