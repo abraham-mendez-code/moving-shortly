@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-11T04:54:17.757Z",
+  "label": "VMware Workstation Pro, QNX 8.0 x86_64, 2 vCPUs, host Intel(R) Core(TM) Ultra 9 275HX",
+  "referee": "192.168.50.128",
+  "settings": {
+    "seed": 20261215,
+    "runsPerCondition": 10,
+    "runSeconds": 10,
+    "budgetMs": 20,
+    "calmFalseAlarmsPerS": 0.5,
+    "stressFalseAlarmsPerS": 40,
+    "hog": "8 spinning threads per CPU at default priority 10 (referee/hog.c)",
+    "rtPriority": "decider and watchdog SCHED_FIFO 50",
+    "normalPriority": "decider and watchdog SCHED_RR 10",
+    "receiver": "SCHED_FIFO 60 in both modes (arrival stamp only)"
+  },
+  "summary": {
+    "calm, real time": {
+      "runs": 10,
+      "detectionsSent": 1760,
+      "repliesReceived": 1760,
+      "noReply": 0,
+      "minUs": 5,
+      "avgUs": 37,
+      "p50Us": 29,
+      "p99Us": 276,
+      "worstUs": 703,
+      "met": 1760,
+      "missed": 0,
+      "metPercent": 100,
+      "worstTickLatenessUs": 47068
+    },
+    "calm, normal priority": {
+      "runs": 10,
+      "detectionsSent": 1760,
+      "repliesReceived": 1760,
+      "noReply": 0,
+      "minUs": 10,
+      "avgUs": 62,
+      "p50Us": 49,
+      "p99Us": 281,
+      "worstUs": 584,
+      "met": 1760,
+      "missed": 0,
+      "metPercent": 100,
+      "worstTickLatenessUs": 2667
+    },
+    "stress, real time": {
+      "runs": 10,
+      "detectionsSent": 5460,
+      "repliesReceived": 5460,
+      "noReply": 0,
+      "minUs": 4,
+      "avgUs": 58,
+      "p50Us": 17,
+      "p99Us": 321,
+      "worstUs": 17533,
+      "met": 5460,
+      "missed": 0,
+      "metPercent": 100,
+      "worstTickLatenessUs": 19297
+    },
+    "stress, normal priority": {
+      "runs": 10,
+      "detectionsSent": 5460,
+      "repliesReceived": 986,
+      "noReply": 4474,
+      "minUs": 32,
+      "avgUs": 3407548,
+      "p50Us": 4336076,
+      "p99Us": 5661369,
+      "worstUs": 5740078,
+      "met": 7,
+      "missed": 979,
+      "metPercent": 0.71,
+      "worstTickLatenessUs": 417874
+    }
+  }
+}
