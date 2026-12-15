@@ -13,8 +13,11 @@ const DEMO_STEPS = [
   [74,  'The AI crashes: no more heartbeats', () => toggleAi()],
   [88,  'The AI comes back', () => toggleAi()],
   [94,  'Stress on: CPU hog on QNX, referee at real time priority', () => { resetCounters(); toggleStress(); }],
-  [110, 'Same stress, referee at normal priority', () => toggleMode()],
+  // Counters restart at each phase, so the panel always shows the phase on screen.
+  [110, 'Same stress, referee at normal priority', () => { resetCounters(); toggleMode(); }],
   [126, 'Back to real time, stress off', () => { toggleMode(); toggleStress(); }],
+  // A few seconds later, once the late replies from the normal priority phase have drained.
+  [129, '', () => resetCounters()],
   [132, 'Benchmark results (committed in results/)', () => showResults()],
   [150, 'Honest limits', () => showLimits()],
   [166, 'github.com/abraham-mendez-code/moving-shortly', () => showEnd()],
