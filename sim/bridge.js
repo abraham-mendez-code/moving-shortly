@@ -27,8 +27,13 @@ if (!REFEREE_HOST) {
 
 // ---------- web page and WebSocket ----------
 
-// Serves only these two files from this folder.
-const FILES = { '/': ['index.html', 'text/html'], '/config.js': ['config.js', 'text/javascript'] };
+// Serves only these files.
+const FILES = {
+  '/': ['index.html', 'text/html'],
+  '/config.js': ['config.js', 'text/javascript'],
+  '/demo.js': ['demo.js', 'text/javascript'],                          // scripted demo for the video
+  '/results.json': ['../results/benchmark.json', 'application/json'],  // committed benchmark results
+};
 const server = http.createServer((req, res) => {
   const file = FILES[req.url.split('?')[0]];
   if (!file) { res.writeHead(404); res.end(); return; }
