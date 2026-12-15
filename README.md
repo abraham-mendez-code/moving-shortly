@@ -106,6 +106,7 @@ You need QNX SDP 8.0 with the QNX Toolkit for VS Code, a QNX 8.0 x86_64 target r
    ```
    Tip: start the referee from the terminal in the VMware window rather than over ssh. While the stress test runs, ssh into the virtual machine becomes very slow.
 3. Live demo: on Windows, `cd sim`, `npm install`, `node bridge.js <target ip>`, then open http://localhost:8080.
+   For the scripted demo shown in the video, open http://localhost:8080/?demo and press Play demo. It presses the same buttons on a fixed timeline (`sim/demo.js`); every decision still comes from the referee on QNX.
 
 ## Reproduce the benchmark
 
