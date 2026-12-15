@@ -1,0 +1,45 @@
+Console output of: node bench/run.js 192.168.50.128 --label "VMware Workstation Pro, QNX 8.0 x86_64, 2 vCPUs, host Intel(R) Core(TM) Ultra 9 275HX"
+Referee build: commit 9ed4b55, qcc -Vgcc_ntox86_64, QNX SDP 8.0
+
+connected to referee 192.168.50.128:5555
+calm, real time          run 1/10: 176 replies, avg 36 us, worst 405 us, missed 0
+calm, normal priority    run 1/10: 176 replies, avg 51 us, worst 338 us, missed 0
+calm, real time          run 2/10: 176 replies, avg 33 us, worst 332 us, missed 0
+calm, normal priority    run 2/10: 176 replies, avg 66 us, worst 390 us, missed 0
+calm, real time          run 3/10: 176 replies, avg 43 us, worst 703 us, missed 0
+calm, normal priority    run 3/10: 176 replies, avg 75 us, worst 412 us, missed 0
+calm, real time          run 4/10: 176 replies, avg 39 us, worst 580 us, missed 0
+calm, normal priority    run 4/10: 176 replies, avg 68 us, worst 584 us, missed 0
+calm, real time          run 5/10: 176 replies, avg 39 us, worst 427 us, missed 0
+calm, normal priority    run 5/10: 176 replies, avg 57 us, worst 344 us, missed 0
+calm, real time          run 6/10: 176 replies, avg 35 us, worst 439 us, missed 0
+calm, normal priority    run 6/10: 176 replies, avg 66 us, worst 401 us, missed 0
+calm, real time          run 7/10: 176 replies, avg 47 us, worst 635 us, missed 0
+calm, normal priority    run 7/10: 176 replies, avg 64 us, worst 384 us, missed 0
+calm, real time          run 8/10: 176 replies, avg 31 us, worst 256 us, missed 0
+calm, normal priority    run 8/10: 176 replies, avg 54 us, worst 269 us, missed 0
+calm, real time          run 9/10: 176 replies, avg 36 us, worst 437 us, missed 0
+calm, normal priority    run 9/10: 176 replies, avg 56 us, worst 230 us, missed 0
+calm, real time          run 10/10: 176 replies, avg 35 us, worst 330 us, missed 0
+calm, normal priority    run 10/10: 176 replies, avg 59 us, worst 331 us, missed 0
+stress, real time        run 1/10: 546 replies, avg 68 us, worst 1461 us, missed 0
+stress, normal priority  run 1/10: 96 replies, avg 3340953 us, worst 5740078 us, missed 95
+stress, real time        run 2/10: 546 replies, avg 34 us, worst 605 us, missed 0
+stress, normal priority  run 2/10: 92 replies, avg 3394749 us, worst 5649743 us, missed 91
+stress, real time        run 3/10: 546 replies, avg 31 us, worst 349 us, missed 0
+stress, normal priority  run 3/10: 102 replies, avg 3410803 us, worst 5690023 us, missed 102
+stress, real time        run 4/10: 546 replies, avg 54 us, worst 1599 us, missed 0
+stress, normal priority  run 4/10: 96 replies, avg 3484095 us, worst 5719007 us, missed 95
+stress, real time        run 5/10: 546 replies, avg 75 us, worst 17533 us, missed 0
+stress, normal priority  run 5/10: 102 replies, avg 3449170 us, worst 5668316 us, missed 102
+stress, real time        run 6/10: 546 replies, avg 59 us, worst 1161 us, missed 0
+stress, normal priority  run 6/10: 101 replies, avg 3477601 us, worst 5715191 us, missed 100
+stress, real time        run 7/10: 546 replies, avg 53 us, worst 659 us, missed 0
+stress, normal priority  run 7/10: 99 replies, avg 3376776 us, worst 5728008 us, missed 99
+stress, real time        run 8/10: 546 replies, avg 52 us, worst 926 us, missed 0
+stress, normal priority  run 8/10: 96 replies, avg 3334802 us, worst 5734943 us, missed 95
+stress, real time        run 9/10: 546 replies, avg 44 us, worst 1991 us, missed 0
+stress, normal priority  run 9/10: 101 replies, avg 3425843 us, worst 5734499 us, missed 100
+stress, real time        run 10/10: 546 replies, avg 107 us, worst 14986 us, missed 0
+stress, normal priority  run 10/10: 101 replies, avg 3375387 us, worst 5674660 us, missed 100
+saved results/benchmark.json and results/benchmark.md

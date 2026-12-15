@@ -1,0 +1,7 @@
+node_modules/
+timing.log
+decisions.csv
+referee/listener
+referee/referee
+referee/hog
+*.exe
