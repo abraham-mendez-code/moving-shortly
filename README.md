@@ -4,6 +4,8 @@ A safety referee for NYC subway track intrusion alerts, running on QNX 8.0. Entr
 
 > This is a simulation and a hackathon prototype. It is not a certified rail safety system.
 
+**Demo video:** coming soon (YouTube link added after upload).
+
 ## The idea
 
 AI cameras can spot people and objects on the tracks. The hard part is the response: a hazard appears a few seconds before the train reaches it, the camera reports it late, and the decision to stop has to be made right away, every time, even when the computer is busy with other work.
@@ -42,7 +44,7 @@ What it shows:
 * Under load, the real time referee kept every one of 5460 decisions inside the 20 ms budget. The same code at normal priority answered only 986 of 5460 detections before each run ended, and almost all of those were seconds late.
 * The real time worst case (17.5 ms) is close to the budget. We think that is the virtual machine, not the referee: see Honest limits.
 
-Full numbers: [results/benchmark.md](results/benchmark.md), and the console output of every run in [results/run-log-2026-12-11.txt](results/run-log-2026-12-11.txt).
+Full numbers: [results/benchmark.md](results/benchmark.md), the raw summary with every setting in [results/benchmark.json](results/benchmark.json), and the console output of every run in [results/run-log-2026-12-11.txt](results/run-log-2026-12-11.txt).
 
 
 ## How it works on QNX
@@ -102,6 +104,7 @@ You need QNX SDP 8.0 with the QNX Toolkit for VS Code, a QNX 8.0 x86_64 target r
    ssh root@<target ip>
    cd /tmp && ./referee
    ```
+   Tip: start the referee from the terminal in the VMware window rather than over ssh. While the stress test runs, ssh into the virtual machine becomes very slow.
 3. Live demo: on Windows, `cd sim`, `npm install`, `node bridge.js <target ip>`, then open http://localhost:8080.
 
 ## Reproduce the benchmark
