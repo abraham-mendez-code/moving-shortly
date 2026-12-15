@@ -259,7 +259,8 @@ function send(line) { if (ws.readyState === 1) ws.send(line); }
 
 function fromReferee(line) {
   const p = line.split(' ');
-  if (p[0] !== 'DEC' || p[2] !== 'IGNORE') log('<- ' + line);
+  // Under stress the false alarm flood would bury the log in IGNORE lines, so only then are they hidden.
+  if (p[0] !== 'DEC' || p[2] !== 'IGNORE' || !stressOn) log('<- ' + line);
   if (p[0] === 'BRIDGE') {
     const up = p[1] === 'referee_connected';
     setText('refStatus', up ? 'connected' : 'not connected');
